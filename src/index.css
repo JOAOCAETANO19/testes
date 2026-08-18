@@ -30,11 +30,15 @@ button { cursor: pointer; }
 .menu {
   height: 100%; display: grid; place-items: center; position: relative; z-index: 2;
   background:
-    radial-gradient(900px 500px at 20% 0%, rgba(255,43,214,.16), transparent 50%),
-    radial-gradient(700px 400px at 90% 80%, rgba(45,226,255,.12), transparent 50%),
-    linear-gradient(180deg, #070814, #05060c);
+    linear-gradient(180deg, rgba(5,6,12,.45), rgba(5,6,12,.82)),
+    url('/city-bg.png') center/cover no-repeat;
 }
-.menu-inner { width: min(440px, 92vw); text-align: center; animation: rise .7s ease; }
+.menu-inner {
+  width: min(440px, 92vw); text-align: center; animation: rise .7s ease;
+  background: rgba(6,8,16,.62); backdrop-filter: blur(10px);
+  padding: 28px 22px; border: 1px solid rgba(255,43,214,.25); border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.45), 0 0 40px rgba(255,43,214,.12);
+}
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 .logo {
   font-family: var(--disp); font-weight: 900; letter-spacing: .14em;
@@ -57,13 +61,20 @@ button { cursor: pointer; }
 .mbtn.pri { border-color: rgba(255,43,214,.5); color: #ffd6f6; }
 
 /* CITY */
-.city { height: 100%; padding: 18px; position: relative; z-index: 2; overflow: auto; }
+.city {
+  height: 100%; padding: 18px; position: relative; z-index: 2; overflow: auto;
+  background:
+    linear-gradient(180deg, rgba(5,6,12,.55), rgba(5,6,12,.88)),
+    url('/city-bg.png') center/cover no-repeat;
+}
 .city-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; max-width: 980px; margin: 16px auto; }
 .loc {
-  background: var(--panel); border: 1px solid var(--line); padding: 16px; text-align: left;
+  background: rgba(8,10,22,.78); border: 1px solid var(--line); padding: 16px; text-align: left;
   color: inherit; border-radius: 8px; min-height: 120px;
+  backdrop-filter: blur(8px);
+  transition: transform .18s, border-color .18s, box-shadow .18s;
 }
-.loc:hover:not(:disabled) { border-color: var(--pink); box-shadow: 0 0 20px rgba(255,43,214,.12); }
+.loc:hover:not(:disabled) { border-color: var(--pink); box-shadow: 0 0 24px rgba(255,43,214,.2); transform: translateY(-3px); }
 .loc:disabled { opacity: .38; }
 .loc h3 { font-family: var(--disp); font-size: 13px; letter-spacing: .1em; color: var(--cyan); }
 .loc p { color: var(--muted); font-size: 14px; margin-top: 6px; }
@@ -105,7 +116,7 @@ canvas.stage { width: 100%; height: 100%; display: block; background: #070814; t
 }
 .tools { pointer-events: auto; position: absolute; right: 12px; bottom: 72px; display: flex; flex-direction: column; gap: 6px; }
 .tools button.on { border-color: var(--pink); color: var(--pink); }
-.act { pointer-events: auto; position: absolute; right: 12px; bottom: 12px; }
+.act { pointer-events: auto; position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; }
 
 /* overlays */
 .ov {

@@ -3,8 +3,9 @@ import { parseMap, LOCS } from '../data/maps.js'
 import { useNB } from '../game/store.jsx'
 import { sfx, setChase } from '../audio/synth.js'
 import Overlay from '../ui/Overlay.jsx'
+import { drawWorld, burst, closest } from './render.js'
 
-const TS = 36
+const TS = 40
 const KEY = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0] }
 
 export default function Playfield({ locId }) {
@@ -32,6 +33,14 @@ export default function Playfield({ locId }) {
       t: 0,
       energy: locId === 'metro' ? 0 : 3,
       talked: {},
+      fx: [],
+      shake: 0,
+      dash: 0,
+      dashCd: 0,
+      dashing: false,
+      facing: [0, 1],
+      oracleLine: '',
+      oracleT: 0,
     }
     setOverlay(null)
     return () => setChase(false)
@@ -86,6 +95,18 @@ export default function Playfield({ locId }) {
     if (!w || overlay) return
     w.t += dt
     if (w.empT > 0) w.empT -= dt
+    if (w.shake > 0) w.shake -= dt * 18
+    if (w.dashCd > 0) w.dashCd -= dt
+    if (w.dash > 0) w.dash -= dt
+    w.dashing = w.dash > 0
+    if (w.oracleT > 0) w.oracleT -= dt
+
+    w.fx = w.fx.filter((p) => {
+      p.x += p.vx * dt
+      p.y += p.vy * dt
+      p.life -= dt * 1.6
+      return p.life > 0
+    })
 
     let mx = touchV.current.x
     let my = touchV.current.y
@@ -95,12 +116,14 @@ export default function Playfield({ locId }) {
         my += KEY[k][1]
       }
     }
+    if (mx || my) w.facing = [Math.sign(mx), Math.sign(my)]
     const len = Math.hypot(mx, my) || 1
-    const sp = w.chase ? 4.2 : 3.2
+    const sp = (w.chase ? 4.4 : 3.35) * (w.dashing ? 2.15 : 1)
     const nx = w.px + (mx / len) * sp * dt
     const ny = w.py + (my / len) * sp * dt
     if (!blocked(nx, w.py)) w.px = nx
     if (!blocked(w.px, ny)) w.py = ny
+    if (w.dashing && (mx || my)) burst(w, w.px, w.py, '#2de2ff', 2)
 
     // drones
     w.ents.forEach((e) => {
@@ -135,6 +158,10 @@ export default function Playfield({ locId }) {
     if (det === 'DETECTED' && !w.chase) {
       w.chase = true
       w.ghost = false
+      w.shake = 10
+      w.oracleLine = 'Você não deveria ter feito isso.'
+      w.oracleT = 4
+      burst(w, w.px, w.py, '#ff3355', 18)
       sfx.alert()
       setChase(true)
       notify('ORACLE: você não deveria ter feito isso.')
@@ -150,7 +177,19 @@ export default function Playfield({ locId }) {
       det,
       chase: w.chase,
       obj: objective(locId, s, w),
+      oracle: w.oracleT > 0 ? w.oracleLine : '',
+      dash: w.dashCd,
     })
+  }
+
+  function dash() {
+    const w = st.current
+    if (!w || w.dashCd > 0) return
+    w.dash = 0.22
+    w.dashCd = 1.15
+    w.shake = 3
+    burst(w, w.px, w.py, '#2de2ff', 12)
+    sfx.click()
   }
 
   function interact() {
@@ -301,64 +340,7 @@ export default function Playfield({ locId }) {
       c.height = H * dpr
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.fillStyle = w.chase ? '#1a0610' : '#070814'
-    ctx.fillRect(0, 0, W, H)
-
-    const camX = w.px * TS - W / 2
-    const camY = w.py * TS - H / 2
-
-    for (let y = 0; y < w.h; y++) {
-      for (let x = 0; x < w.w; x++) {
-        const sx = x * TS - camX
-        const sy = y * TS - camY
-        if (sx < -TS || sy < -TS || sx > W || sy > H) continue
-        const wall = w.tiles[y][x] === '#'
-        ctx.fillStyle = wall ? '#10162a' : (x + y) % 2 ? '#0b1020' : '#0d1326'
-        ctx.fillRect(sx, sy, TS - 1, TS - 1)
-        if (!wall) {
-          ctx.fillStyle = 'rgba(45,226,255,0.03)'
-          ctx.fillRect(sx, sy, TS - 1, 2)
-        } else {
-          ctx.fillStyle = 'rgba(255,43,214,0.08)'
-          ctx.fillRect(sx, sy, 3, TS)
-        }
-      }
-    }
-
-    w.ents.forEach((e) => {
-      if (e.x < 0) return
-      const sx = e.x * TS - camX + 4
-      const sy = e.y * TS - camY + 4
-      if (e.type === 'camera' || e.type === 'drone') {
-        const range = (e.type === 'camera' ? 3.4 : 2.6) * TS
-        if (w.visor || tool === 'scanner') {
-          ctx.beginPath()
-          ctx.arc(sx + 14, sy + 14, range, 0, Math.PI * 2)
-          ctx.fillStyle = e.off || w.empT > 0 ? 'rgba(80,80,80,0.1)' : 'rgba(255,50,80,0.12)'
-          ctx.fill()
-        }
-      }
-      ctx.fillStyle = colorOf(e)
-      ctx.fillRect(sx, sy, TS - 8, TS - 8)
-      ctx.fillStyle = '#041018'
-      ctx.font = '11px Share Tech Mono'
-      ctx.fillText(label(e), sx + 3, sy + 16)
-    })
-
-    if (w.decoy) {
-      ctx.fillStyle = '#ffb020'
-      ctx.fillRect(w.decoy.x * TS - camX, w.decoy.y * TS - camY, 10, 10)
-    }
-
-    const px = w.px * TS - camX - 10
-    const py = w.py * TS - camY - 10
-    ctx.fillStyle = '#2de2ff'
-    ctx.shadowColor = '#2de2ff'
-    ctx.shadowBlur = 12
-    ctx.fillRect(px, py, 20, 20)
-    ctx.shadowBlur = 0
-    ctx.fillStyle = '#05060c'
-    ctx.fillRect(px + 6, py + 6, 8, 8)
+    drawWorld(ctx, w, W, H, tool)
   }
 
   return (
@@ -376,6 +358,12 @@ export default function Playfield({ locId }) {
         <span className="meter">ORACLE:{s.oracle}</span>
       </header>
       <div className="stage-wrap">
+        {hud.oracle && (
+          <div className={`oracle ${hud.chase ? 'hostile' : ''}`}>
+            <div className="who">ORACLE</div>
+            {hud.oracle}
+          </div>
+        )}
         <canvas ref={canvas} className="stage" />
         <div className="touch">
           <div className="pad">
@@ -394,6 +382,7 @@ export default function Playfield({ locId }) {
             {s.tools.chip && <button className={tool === 'chip' ? 'on' : ''} onClick={() => useTool('chip')}>CHP</button>}
           </div>
           <div className="act">
+            <button onClick={dash} style={{ marginRight: 6, opacity: hud.dash > 0 ? 0.4 : 1 }}>DASH</button>
             <button onClick={interact}>USE</button>
           </div>
         </div>
